@@ -421,7 +421,7 @@ async function start(quiet) {
   const before = JSON.stringify(id ? open[id] : home), had = !!(id ? open[id] : home);
   try {
     await (id ? loadProject(id) : loadHome());
-    if (route().id === id && (!had || JSON.stringify(id ? open[id] : home) !== before) && !typing()) draw(had);
+    if (route().id === id && (!had || (JSON.stringify(id ? open[id] : home) !== before && !typing()))) draw(had);
   } catch (e) {
     if (e.message === 'bad_key') message('Private site', key ? ERRORS.bad_key : 'Open this site with the private link Zaid sent you.');
     else if (e.message === 'not_found') { mem.set('open:' + id, null); delete open[id]; message('Not here any more', ERRORS.not_found); }
@@ -432,7 +432,8 @@ async function start(quiet) {
   if (route().id !== id) start();
 }
 
-addEventListener('hashchange', () => { const k = key; takeKey(); const { id } = route(); if (k === key && (id ? open[id] : home)) { draw(); start(true); } else start(); });
+addEventListener('hashchange', () => { $('dialog')?.remove(); const k = key; // Back on a phone also closes an open pop-up; what was typed is kept
+  takeKey(); const { id } = route(); if (k === key && (id ? open[id] : home)) { draw(); start(true); } else start(); });
 addEventListener('scroll', readBar, { passive: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !typing()) start(true); });
 setInterval(() => { if (!document.hidden && !typing()) start(true); }, 60000);
