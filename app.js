@@ -184,6 +184,8 @@ function work(meta, state) {
   return { n, animated: at(2), rendered: at(4), finished: at(6), percent: Math.round(steps / (n * 3) * 100), started: ids.some(i => state.progress[i] > 0) };
 }
 const progressWords = w => !w.started ? 'Animation not started yet' : `${w.animated} of ${w.n} scenes animated, ${w.rendered} rendered, ${w.finished} finished`;
+const long = t => { const [m, s] = t.split(':').map(Number); return m + ' min' + (s ? ' ' + s + ' sec' : ''); };
+const lengthOf = m => (m.estimate ? 'about ' : '') + long(m.runtime) + (m.estimate ? ' (estimate)' : '');
 const nameField = (label = 'Your name') => h('label', {}, label, h('input', { id: 'f-name', maxlength: '60', autocomplete: 'name', value: mem.get('name:' + role) || (role === 'owner' ? 'Zaid' : '') }));
 const go = (id, view, part) => '#/' + id + (view ? '/' + view : '') + (part ? '/' + part : '');
 
@@ -242,17 +244,17 @@ function card({ meta, state }) {
   return h('article.card', { vars: { '--cGround': c.ground || '#222', '--cInk': c.ink || '#fff', '--cMuted': c.muted || '#ccc', '--cAccent': c.accent || '#62b13c', '--cAccentInk': c.accentInk || '#000', '--cDisplay': `'${t.fonts?.display || 'Jersey 15'}'`, '--cBlocks': blockTile(t.blocks) } },
     pic, h('div.in', {},
       h('span.tag.' + st, {}, st === 'waiting' && role === 'client' ? 'Waiting for your answer' : STATUS[st]),
-      h('h2', {}, meta.title), h('p.kind', {}, meta.kind + ', version ' + meta.version), h('p', {}, progressWords(w)),
+      h('h2', {}, meta.title), h('p.kind', {}, meta.kind + ', version ' + meta.version), meta.runtime && h('p.len', {}, 'Length: ' + lengthOf(meta)), h('p', {}, progressWords(w)),
       role !== 'client' && h('p', {}, state.budget.asked ? 'Budget asked for, not set yet' : state.budget.now ? 'Budget: ' + money(state.budget.now) : 'No budget yet'),
       h('div.row', {}, h('a.btn.go', { href: go(id, main[1]) }, main[0]), h('a.btn.plain', { href: go(id, other[1]) }, other[0]))));
 }
 
 /* ---------- one script ---------- */
 function projectPage(id, view, part) {
-  const p = open[id], { meta, state } = p, title = meta.media.includes('logo') ? h('h1', {}, h('img', { alt: meta.title })) : h('h1', {}, meta.title);
-  const hero = h('section.hero', {}, h('div.wrap', {}, title, meta.tagline && h('p', {}, meta.tagline), h('p.kind', {}, meta.kind + ', version ' + meta.version)));
+  const p = open[id], { meta, state } = p, title = meta.media.includes('logo') ? h('h1', {}, h('img', { alt: meta.title, style: 'visibility:hidden' })) : h('h1', {}, meta.title);
+  const hero = h('section.hero', {}, h('div.wrap', {}, title, meta.tagline && h('p', {}, meta.tagline), h('p.kind', {}, meta.kind + ', version ' + meta.version), meta.runtime && h('p.kind.len', {}, 'Length: ' + lengthOf(meta))));
   picture(meta, 'hero').then(u => { if (u) hero.style.backgroundImage = `url(${u})`; });
-  if (meta.media.includes('logo')) picture(meta, 'logo').then(u => { const i = $('img', title); if (u) i.src = u; else title.textContent = meta.title; });
+  if (meta.media.includes('logo')) picture(meta, 'logo').then(u => { const i = $('img', title); if (u) { i.src = u; i.style.visibility = ''; } else title.textContent = meta.title; });
   const openNotes = state.notes.filter(n => !n.done).length;
   const tabs = [['script', 'Script'], ['progress', 'Progress'], ['notes', 'Notes' + (openNotes ? ' (' + openNotes + ')' : '')], role !== 'client' && ['budget', 'Budget']].filter(Boolean);
   const body = { script: scriptView, progress: progressView, notes: notesView, budget: budgetView }[view](p, part);
@@ -322,7 +324,7 @@ function scriptView(p, part) {
     eps.length > 1 && h('nav.parts.strip', { 'aria-label': 'Episodes' }, eps.map((e, n) => h('a', { href: go(id, 'script', n + 1), 'aria-current': n === i ? 'true' : undefined }, e.short || e.title || 'Part ' + (n + 1))))),
     h('div.narrow', {},
       script.cast.length > 0 && h('details.cast', {}, h('summary', {}, 'Who is who'), h('dl', {}, script.cast.map(c => h('div', {}, h('dt', {}, c.name), h('dd', {}, c.about))))),
-      (ep.title || ep.short) && h('div.part-title', {}, h('p', {}, ep.short), h('h2', { style: 'font-size:clamp(40px,7vw,62px)' }, ep.title || ep.short)),
+      (ep.title || ep.short) && h('div.part-title', {}, h('p', {}, ep.short + (ep.runtime ? ', ' + long(ep.runtime) : '')), h('h2', { style: 'font-size:clamp(40px,7vw,62px)' }, ep.title || ep.short)),
       ep.scenes.map(sheet),
       h('div.next', {}, i > 0 ? h('a.btn', { href: go(id, 'script', i) }, 'Back to ' + (eps[i - 1].short || 'the part before')) : h('span'), i < eps.length - 1 ? h('a.btn.go', { href: go(id, 'script', i + 2) }, 'Read ' + (eps[i + 1].short || 'the next part')) : h('a.btn.go', { href: '#', onclick: e => { e.preventDefault(); $('.answer').scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'To the answer'))));
 }

@@ -47,6 +47,7 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:-7
 .card{display:grid;grid-template-columns:230px minmax(0,1fr);gap:28px;padding:22px;background:var(--cGround) var(--cBlocks,none);background-size:256px;color:var(--cInk);clip-path:var(--step)}
 .card img,.card .nocover{width:100%;aspect-ratio:auto 2/3;object-fit:cover;display:grid;place-items:center;background:#0004;font:400 31px var(--display);text-align:center;padding:0;image-rendering:auto}
 .card .in{display:flex;flex-direction:column;gap:12px;align-items:flex-start;justify-content:center}
+.len{font-weight:700}
 .card h2{font-family:var(--cDisplay),var(--display)} .card .kind{color:var(--cMuted)}
 .card .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
 .card .go{background:var(--cAccent);color:var(--cAccentInk)} .card .plain{background:#ffffff24;color:var(--cInk)}
@@ -65,7 +66,7 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:-7
 .hero img{width:min(440px,72vw);display:block;margin:0 auto 6px;filter:drop-shadow(0 6px 0 #0008)}
 .hero h1{font-size:clamp(44px,10vw,96px);text-shadow:0 5px 0 var(--ground)}
 .hero p{font:400 24px/1.35 var(--display);text-shadow:0 2px 0 var(--ground)}
-.hero .kind{font:500 16px var(--body);color:var(--muted);margin-top:4px}
+.hero .kind{font:500 16px var(--body);color:var(--muted);margin-top:4px} .hero .len{font-weight:700;color:var(--ink)}
 
 /* answer = the signature strip */
 .answer{margin-block:22px 8px;padding:20px 26px;background:var(--paper);color:var(--paperInk);clip-path:var(--step);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 26px;align-items:center}
