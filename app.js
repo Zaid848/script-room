@@ -98,19 +98,61 @@ function picture(meta, name) {
 }
 
 /* ---------- the theme of each script ---------- */
-const HOME_THEME = { blocks: ['#5c3a21', '#6b4527', '#54341d', '#734b2b', '#61401f'], specks: null };
-const tiles = {};
+const HOME_THEME = { colors: { ground: '#3b2616' }, blocks: ['#5c3a21', '#6b4527', '#54341d', '#734b2b', '#61401f'], specks: null };
+const tiles = {}, dice = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
+function sheetOf(w, h, make) { const c = document.createElement('canvas'); c.width = w; c.height = h; make(c.getContext('2d')); return c; }
 function blockTile(colors) {
   if (!colors || !colors.length) return 'none';
   const id = colors.join(); if (tiles[id]) return tiles[id];
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d'); let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { g.fillStyle = colors[rnd() < .62 ? 0 : Math.floor(rnd() * colors.length)]; g.fillRect(x, y, 1, 1); }
-  const light = parseInt(colors[0].slice(1, 3), 16) + parseInt(colors[0].slice(3, 5), 16) > 256;
-  g.fillStyle = light ? 'rgba(0,0,0,.05)' : 'rgba(0,0,0,.16)';
-  for (let i = 0; i < 64; i += 16) { g.fillRect(0, i, 64, 1); g.fillRect(i, 0, 1, 64); }
-  return tiles[id] = `url(${c.toDataURL()})`;
+  const rnd = dice(7), light = parseInt(colors[0].slice(1, 3), 16) + parseInt(colors[0].slice(3, 5), 16) > 256;
+  return tiles[id] = `url(${sheetOf(64, 64, g => {
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { g.fillStyle = colors[rnd() < .62 ? 0 : Math.floor(rnd() * colors.length)]; g.fillRect(x, y, 1, 1); }
+    for (let y = 0; y < 64; y += 16) for (let x = 0; x < 64; x += 16) {
+      g.fillStyle = `rgba(0,0,0,${rnd() * (light ? .04 : .13)})`; g.fillRect(x, y, 16, 16);
+    }
+  }).toDataURL()})`;
 }
+
+/* The first page digs down through a Minecraft world: dirt, stone with gold and emerald, the deep mine, bedrock. */
+const EARTH = {
+  dirt: { c: ['#5f3f27', '#6a472d', '#523520', '#744f33', '#482d1a'], run: 2 },
+  stone: { c: ['#54565c', '#5e6067', '#4b4d53', '#666870', '#44464b'], run: 5, ores: ['gold', 'iron', 'emerald', 'gold'] },
+  deep: { c: ['#26262d', '#2d2d35', '#202026', '#34343d', '#1b1b20'], run: 6, ores: ['diamond', 'redstone', 'gold', 'diamond'] },
+  bedrock: { c: ['#17171a', '#232327', '#101012', '#2e2e33', '#0b0b0d'], run: 4 }
+};
+const ORES = { gold: ['#f5cf3f', '#fff2a0', '#b88418'], emerald: ['#2fd068', '#b5ffcf', '#128040'], iron: ['#d9b094', '#f5dccb', '#9c745a'], diamond: ['#4fdde6', '#d8ffff', '#1e93a5'], redstone: ['#f0382b', '#ff9a8f', '#8f1510'] };
+const earths = {};
+function earth(name) {
+  return earths[name] ||= sheetOf(256, 128, g => {
+    const { c, run } = EARTH[name], rnd = dice(name.length * 97 + 5);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 256;) { const w = 1 + Math.floor(rnd() * run); g.fillStyle = c[rnd() < .5 ? 0 : Math.floor(rnd() * c.length)]; g.fillRect(x, y, w, 1); x += w; }
+    for (let y = 0; y < 128; y += 16) for (let x = 0; x < 256; x += 16) { g.fillStyle = `rgba(0,0,0,${rnd() * .16})`; g.fillRect(x, y, 16, 16); }
+  });
+}
+/* Ore blocks for the free space left (side 0) and right (side 1) of the scripts, never behind words. */
+function oreColumn(name, side) {
+  const list = EARTH[name].ores; if (!list) return null;
+  return sheetOf(24, 176, g => list.forEach((kind, i) => {
+    const [mid, hi, low] = ORES[kind === 'gold' && side ? 'iron' : kind], X = (i + side) % 2 ? 7 : 1, Y = i * 44 + side * 19;
+    for (const [x, y, w] of [[2, 3, 3], [9, 2, 2], [6, 7, 4], [12, 8, 2], [2, 11, 2], [9, 12, 3]]) { g.fillStyle = low; g.fillRect(X + x, Y + y + 1, w, 2); g.fillStyle = mid; g.fillRect(X + x, Y + y, w, 2); g.fillStyle = hi; g.fillRect(X + x, Y + y, 1, 1); }
+  }));
+}
+/* The ragged line where one layer ends and the next begins. */
+function edge(name) {
+  return sheetOf(256, 14, g => {
+    const rnd = dice(name.length * 31 + 3);
+    for (let x = 0; x < 256;) { const w = 3 + Math.floor(rnd() * 7), d = 3 + Math.floor(rnd() * 10); g.drawImage(earth(name), x, 0, w, d, x, 0, w, d); g.fillStyle = 'rgba(0,0,0,.38)'; g.fillRect(x, d, w, 1); x += w; }
+  });
+}
+const cssPic = c => `url(${c.toDataURL()})`;
+/* Three little Minecraft items, one per section. */
+const ITEMS = {
+  approved: [{ k: '#0b3d1f', W: '#e6ffef', L: '#7ff0a6', G: '#2fd068', D: '#17a24a', E: '#0f7a38' }, '....kkkk....|...kWLLGk...|..kWLGGDGk..|..kLGGGDDk..|..kLGLGDDk..|..kLGLGDDk..|..kLGLGDDk..|..kLGGGDDk..|..kGGGDDEk..|...kGDDEk...|....kkkk....'],
+  ready: [{ k: '#2b1008', R: '#b34a31', r: '#8f3422', Y: '#ffd23e', y: '#c58a12', P: '#f3e6c4', S: '#6d2417' }, '..kkkkkkkk..|.kRRRRRRRPk.|.kRrrrrrRPk.|.kRrYYYrRPk.|.kRrYyYrRPk.|.kRrYYYrRPk.|.kRrrrrrRPk.|.kRRRRRRRPk.|.kSSSSSSSPk.|.kPPPPPPPPk.|..kkkkkkkk..'],
+  building: [{ k: '#0f0c0a', S: '#e8eef0', s: '#a9b6bb', B: '#a87643', b: '#6b4527' }, '...kkkkk....|..kSSSSskk..|...kkksSSsk.|.....kBkSSk.|....kBbksSk.|...kBbk.kSk.|..kBbk..kSk.|.kBbk...ksk.|kBbk.....k..|kbk.........|.k..........']
+};
+const item = name => h('img.item', { alt: '', src: sheetOf(12, 11, g => ITEMS[name][1].split('|').forEach((row, y) => [...row].forEach((p, x) => { if (p !== '.') { g.fillStyle = ITEMS[name][0][p]; g.fillRect(x, y, 1, 1); } }))).toDataURL() });
+const tape = () => sheetOf(8, 4, g => { for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 8 < 4 ? '#ffd23e' : '#191512'; g.fillRect(x, y, 1, 1); } });
 const COLORS = ['ground', 'ink', 'muted', 'panel', 'edge', 'accent', 'accentInk', 'paper', 'paperInk', 'paperMuted', 'paperEdge', 'sign', 'stop'];
 let themeOn = '';
 function font(theme) {
@@ -157,26 +199,44 @@ function specks(s) {
   })(0);
 }
 
-/* The hills on the first page, drawn in big pixels. */
+/* The picture on the first page, drawn in big pixels: late sun, hills, and the script room with its lights on. */
 function hills(c) {
-  const W = c.width = 420, H = c.height = 130, g = c.getContext('2d'); let seed = 41; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const W = c.width = 420, H = c.height = 150, g = c.getContext('2d'), rnd = dice(41);
   const box = (x, y, w, hh, col) => { g.fillStyle = col; g.fillRect(x, y, w, hh); };
-  box(0, 0, W, H, '#7cc4f2'); box(0, 52, W, 30, '#96d1f5'); box(0, 74, W, 30, '#b7e0f8');
-  box(338, 14, 22, 22, '#fff3b0'); box(341, 17, 16, 16, '#fffbe2');
-  for (const [x, y, w] of [[262, 36, 44], [372, 44, 30], [214, 14, 30]]) { box(x, y, w, 7, '#fff'); box(x + 8, y - 5, w - 20, 5, '#fff'); box(x, y + 7, w, 2, '#dcebf5'); }
-  const ground = (base, amp, step, top, side, dark) => {
+  const sky = ['#235579', '#286088', '#2e6b95', '#3677a1', '#4a8bab', '#79a9b2', '#b3c0a6', '#e6c88f', '#f8bd77', '#f7a866'], at = [0, 14, 28, 44, 60, 69, 76, 82, 88, 95];
+  sky.forEach((col, i) => { box(0, at[i], W, H, col); if (i) for (let x = 0; x < W; x += 2) { box(x, at[i] - 1, 1, 1, col); if (x % 4) box(x + 1, at[i] - 3, 1, 1, col); } });
+  box(327, 55, 44, 44, '#ffd88f40'); box(332, 60, 34, 34, '#ffe3a066'); box(337, 65, 24, 24, '#fff0b8'); box(340, 68, 18, 18, '#fffbe4');
+  for (const [x, y, w] of [[352, 24, 46], [296, 40, 34], [386, 52, 30], [188, 66, 30], [18, 70, 36]]) { box(x, y, w, 6, '#ffe6c4'); box(x + 7, y - 4, w - 18, 4, '#fff3df'); box(x, y + 6, w, 2, '#e8ac83'); }
+  const ground = (base, amp, step, top, side, dark, flat) => {
     let y = base;
     for (let x = 0; x < W; x += step) {
-      if (rnd() < .55) y = Math.max(base - amp, Math.min(base + amp, y + (rnd() < .5 ? -step / 2 : step / 2)));
+      if (flat && x + step > flat[0] && x < flat[1]) y = flat[2]; else if (rnd() < .55) y = Math.max(base - amp, Math.min(base + amp, y + (rnd() < .5 ? -step / 2 : step / 2)));
       box(x, y, step, H - y, side); box(x, y, step, Math.max(2, step / 3), top);
       for (let i = 0; i < 5; i++) box(x + Math.floor(rnd() * step), y + 4 + Math.floor(rnd() * 40), 2, 2, dark);
-      if (step > 7 && rnd() < .16) { const t = 11 + Math.floor(rnd() * 7); box(x + 3, y - t, 3, t, '#5a3a20'); box(x - 4, y - t - 9, 17, 10, '#3f8a2c'); box(x - 1, y - t - 13, 11, 4, '#4f9f38'); box(x - 4, y - t - 1, 17, 2, '#2f6d20'); }
+      if (step === 8 && rnd() < .2 && !(flat && x + 16 > flat[0] && x - 12 < flat[1])) { const t = 12 + Math.floor(rnd() * 8); box(x + 3, y - t, 3, t, '#4a2f1a'); box(x - 4, y - t - 9, 17, 10, '#33702a'); box(x - 1, y - t - 13, 11, 4, '#3f8230'); box(x + 9, y - t - 9, 4, 10, '#7fa83c'); box(x + 7, y - t - 13, 3, 4, '#95b944'); box(x - 4, y - t - 1, 17, 2, '#24541f'); }
     }
   };
-  ground(84, 14, 6, '#8fc7a4', '#7ab890', '#74b189'); ground(98, 10, 8, '#74bf4c', '#5aa23a', '#4f9332'); ground(116, 4, 10, '#62b13c', '#6b4527', '#54341d');
+  ground(98, 12, 6, '#8fa98c', '#6f947f', '#678a77'); ground(112, 9, 8, '#93b548', '#4f9038', '#447f31', [226, 276, 114]);
+  // the script room
+  const x = 232, y = 114;
+  box(x, y - 18, 36, 18, '#8a5d33'); for (let i = 0; i < 18; i += 4) box(x, y - 15 + i, 36, 1, '#6f4826'); box(x, y - 18, 3, 18, '#4a2f1a'); box(x + 33, y - 18, 3, 18, '#5c3b21');
+  for (let i = 0; i < 5; i++) { box(x - 5 + i * 4, y - 21 - i * 3, 46 - i * 8, 3, i % 2 ? '#7c3324' : '#8f3d2a'); box(x + 37 - i * 4, y - 21 - i * 3, 4, 3, '#c26a41'); }
+  box(x + 26, y - 40, 6, 12, '#77777c'); box(x + 30, y - 40, 2, 12, '#a09a94');
+  for (const [a, b, n] of [[27, 46, 5], [30, 52, 6], [28, 60, 7]]) box(x + a, y - b, n, 4, '#ffffff55');
+  box(x + 15, y - 12, 7, 12, '#4a2f1a'); box(x + 20, y - 6, 1, 1, '#ffd23e');
+  for (const w of [5, 25]) { box(x + w - 1, y - 13, 8, 8, '#4a2f1a'); box(x + w, y - 12, 6, 6, '#ffd766'); box(x + w, y - 12, 3, 3, '#fff2b5'); }
+  box(x + 2, y, 32, 2, '#d9b25a'); box(x + 14, y, 10, 3, '#b08a4a');
+  ground(133, 4, 10, '#6aa838', '#5f3f27', '#523520');
 }
 
 /* ---------- shared pieces ---------- */
+/* The three sections. A yes on the site always counts; otherwise it is the section Zaid put the script in. */
+const PLACES = {
+  approved: ['Approved', { client: 'You said yes to these.', other: 'The client said yes to these.' }],
+  ready: ['Approved by Zaid', { client: 'Zaid is happy with these. Read them and give your answer.', owner: 'You are happy with these. Now it is the client’s turn to answer.', other: 'Zaid is happy with these. The client still has to answer.' }],
+  building: ['Under construction', { client: 'Zaid is still working on these. You don’t have to answer yet.', owner: 'Read these first. When you approve one, it moves up and the client can answer it.', other: 'Zaid is still working on these.' }]
+};
+const place = p => { const st = p.state.decision.status, s = p.meta.section; return st === 'approved' ? 'approved' : st !== 'rejected' && PLACES[s] ? s : 'ready'; };
 const STATUS = { waiting: 'Waiting for an answer', changes: 'Has notes', approved: 'Approved', rejected: 'Rejected' };
 function work(meta, state) {
   const ids = Object.keys(state.progress), n = meta.scenes || ids.length || 1, at = s => ids.filter(i => state.progress[i] >= s).length;
@@ -219,35 +279,45 @@ async function save(id, action, data, words) {
 }
 
 /* ---------- first page ---------- */
+const EARTH_OF = { approved: 'dirt', ready: 'stone', building: 'deep', feed: 'bedrock' };
 function homePage() {
   const list = home.projects, canvas = h('canvas', { 'aria-hidden': 'true' });
-  const wait = list.filter(p => ['waiting', 'changes'].includes(p.state.decision.status)).length;
+  const by = Object.fromEntries(Object.keys(PLACES).map(k => [k, list.filter(p => place(p) === k)]));
+  const wait = by.ready.filter(p => p.state.decision.status !== 'rejected').length, unread = by.building.length;
   const asked = list.filter(p => p.state.budget?.asked).length;
   const line = !list.length ? 'New scripts will show up here.'
     : role === 'budget' ? (asked ? plural(asked, 'animation') + (asked === 1 ? ' needs' : ' need') + ' a budget from you.' : 'No budgets needed right now.')
-    : role === 'client' ? (wait ? plural(wait, 'script') + (wait === 1 ? ' is' : ' are') + ' waiting for your answer.' : 'You have answered every script. Follow the work below.')
-    : plural(list.length, 'script') + ' on the site, ' + wait + ' without a yes or no.';
-  const page = h('div', {},
-    h('section.scene', {}, canvas, h('div.wrap', {}, h('h1', {}, 'Zaid’s Script Room'), h('p', {}, line))),
-    h('div.wrap', {},
-      h('section.list', { 'aria-label': 'Scripts' }, list.length ? list.map(card) : h('div.empty', {}, h('h2', {}, 'No scripts yet'), h('p', {}, 'When Zaid uploads a script, you can read it and answer it here.'))),
-      h('section.feed', {}, h('h2', {}, 'What happened lately'),
-        home.feed.length ? h('ol', {}, home.feed.map(f => h('li', {}, h('time', { datetime: f.at }, when(f.at)), h('div', {}, h('p', {}, h('b', {}, f.name || WHO[f.role]), ' ' + f.action + ', ', h('a', { href: go(f.project) }, f.title)), f.text && h('p', {}, f.text))))) : h('p.muted', { style: 'margin-top:12px' }, 'Nothing yet. Answers, notes and updates will be listed here.'))));
+    : role === 'client' ? (wait ? plural(wait, 'script') + (wait === 1 ? ' is' : ' are') + ' waiting for your answer.' : 'Nothing to answer right now. Follow the work below.')
+    : plural(wait, 'script') + (wait === 1 ? ' waits' : ' wait') + ' for the client, ' + unread + (unread === 1 ? ' waits' : ' wait') + ' for you.';
+  const side = (name, n) => { const c = oreColumn(EARTH_OF[name], n); return c ? cssPic(c) : 'none'; };
+  const layer = (name, above, ...kids) => h('section.layer', { id: 'at-' + name, vars: { '--earth': cssPic(earth(EARTH_OF[name])), '--edge': above ? cssPic(edge(above)) : 'none', '--oreL': side(name, 0), '--oreR': side(name, 1) } }, h('div.wrap', {}, kids));
+  const part = (k, above) => layer(k, above, h('header.sign', {}, item(k), h('div', {}, h('h2', {}, PLACES[k][0]), h('p', {}, PLACES[k][1][role] || PLACES[k][1].other))),
+    by[k].length ? h('div.' + (k === 'building' ? 'plots' : 'list'), {}, by[k].map(p => card(p, k))) : h('p.none', {}, 'Nothing here right now.'));
+  const jumpTo = k => h('button.jump', { onclick: () => document.getElementById('at-' + k).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, item(k), h('b', {}, by[k].length), PLACES[k][0]);
+  const page = h('div.world', { vars: { '--tape': cssPic(tape()) } },
+    h('section.scene', {}, canvas, h('div.wrap', {}, h('h1', {}, 'Zaid’s Script Room'), h('p', {}, line), list.length > 0 && h('div.jumps', {}, Object.keys(PLACES).map(jumpTo)))),
+    list.length ? [part('approved'), part('ready', 'dirt'), part('building', 'stone')] : layer('approved', '', h('div.empty', {}, h('h2', {}, 'No scripts yet'), h('p', {}, 'When Zaid uploads a script, you can read it and answer it here.'))),
+    layer('feed', list.length ? 'deep' : 'dirt', h('div.feed', {}, h('h2', {}, 'What happened lately'),
+      home.feed.length ? h('ol', {}, home.feed.map(f => h('li', {}, h('time', { datetime: f.at }, when(f.at)), h('div', {}, h('p', {}, h('b', {}, f.name || WHO[f.role]), ' ' + f.action + ', ', h('a', { href: go(f.project) }, f.title)), f.text && h('p', {}, f.text))))) : h('p.muted', { style: 'margin-top:12px' }, 'Nothing yet. Answers, notes and updates will be listed here.'))));
   hills(canvas); return page;
 }
-function card({ meta, state }) {
+function card({ meta, state }, spot) {
   const t = meta.theme || {}, c = t.colors || {}, w = work(meta, state), st = state.decision.status, id = meta.id; font(t);
   const pic = meta.media.includes('cover') ? h('img', { alt: 'Poster of ' + meta.title }) : h('div.nocover', { 'aria-hidden': 'true' }, meta.title);
   pic.onload = () => pic.classList.toggle('tall', pic.naturalHeight > pic.naturalWidth * 1.6); // a whole 9:16 poster
   if (pic.tagName === 'IMG') picture(meta, 'cover').then(u => { if (u) pic.src = u; });
-  const main = role === 'budget' && state.budget.asked ? ['Set the budget', 'budget'] : role === 'client' && st === 'approved' ? ['See the progress', 'progress'] : ['Read the script', 'script'];
+  const main = role === 'budget' && state.budget.asked ? ['Set the budget', 'budget'] : role === 'client' && spot === 'approved' ? ['See the progress', 'progress'] : ['Read the script', 'script'];
   const other = main[1] === 'progress' ? ['Read the script', 'script'] : ['See the progress', 'progress'];
-  return h('article.card', { vars: { '--cGround': c.ground || '#222', '--cInk': c.ink || '#fff', '--cMuted': c.muted || '#ccc', '--cAccent': c.accent || '#62b13c', '--cAccentInk': c.accentInk || '#000', '--cDisplay': `'${t.fonts?.display || 'Jersey 15'}'`, '--cBlocks': blockTile(t.blocks) } },
-    pic, h('div.in', {},
-      h('span.tag.' + st, {}, st === 'waiting' && role === 'client' ? 'Waiting for your answer' : STATUS[st]),
-      h('h2', {}, meta.title), h('p.kind', {}, meta.kind + ', version ' + meta.version), meta.runtime && h('p.len', {}, 'Length: ' + lengthOf(meta)), h('p', {}, progressWords(w)),
-      role !== 'client' && h('p', {}, state.budget.asked ? 'Budget asked for, not set yet' : state.budget.now ? 'Budget: ' + money(state.budget.now) : 'No budget yet'),
-      h('div.row', {}, h('a.btn.go', { href: go(id, main[1]) }, main[0]), h('a.btn.plain', { href: go(id, other[1]) }, other[0]))));
+  const small = spot === 'building', art = !small && meta.media.includes('hero') && matchMedia('(min-width:960px)').matches && h('div.art', { 'aria-hidden': 'true' });
+  if (art) picture(meta, 'hero').then(u => { if (u) art.style.backgroundImage = `url(${u})`; });
+  const tag = spot === 'approved' ? ['approved', 'Approved'] : small && st === 'waiting' ? null : [st, st === 'waiting' && role === 'client' ? 'Waiting for your answer' : STATUS[st]];
+  return h('article.card' + (small ? '.small-card' : ''), { vars: { '--cGround': c.ground || '#222', '--cInk': c.ink || '#fff', '--cMuted': c.muted || '#ccc', '--cAccent': c.accent || '#62b13c', '--cAccentInk': c.accentInk || '#000', '--cDisplay': `'${t.fonts?.display || 'Jersey 15'}'`, '--cBlocks': blockTile(t.blocks) } },
+    art, pic, h('div.in', {},
+      tag && h('span.tag.' + tag[0], {}, tag[1]),
+      h('h2', {}, meta.title), h('p.kind', {}, small ? meta.kind : meta.kind + ', version ' + meta.version), meta.runtime && h('p.len', {}, small ? lengthOf(meta) : 'Length: ' + lengthOf(meta)),
+      !small && h('div.done', {}, h('div.xp', { role: 'img', 'aria-label': w.percent + ' percent done' }, h('i', { style: 'width:' + w.percent + '%' })), h('p', {}, progressWords(w))),
+      role !== 'client' && !(small && !state.budget.asked && !state.budget.now) && h('p', {}, state.budget.asked ? 'Budget asked for, not set yet' : state.budget.now ? 'Budget: ' + money(state.budget.now) : 'No budget yet'),
+      h('div.row', {}, h('a.btn.go', { href: go(id, main[1]) }, main[0]), !small && h('a.btn.plain', { href: go(id, other[1]) }, other[0]))));
 }
 
 /* ---------- one script ---------- */
@@ -265,17 +335,27 @@ function projectPage(id, view, part) {
 
 function answerStrip(p) {
   const { meta, state } = p, d = state.decision, id = meta.id, st = d.status, can = role === 'client' || role === 'owner';
-  const buttons = !can ? [] : st === 'approved' || st === 'rejected'
+  const spot = place(p), said = st === 'approved' || st === 'rejected', note = () => h('button.plain', { onclick: () => leaveNote(p) }, 'Leave a note'), shift = (to, words, then, cls = 'plain') => h('button.' + cls, { onclick: e => move(p, to, then, e.currentTarget) }, words);
+  const buttons = !can ? [] : said
     ? [role === 'client' && h('button.plain', { onclick: () => undo(p) }, 'Change the answer')]
-    : role === 'client' ? [h('button.go', { onclick: () => approve(p) }, 'Approve'), h('button.plain', { onclick: () => leaveNote(p) }, 'Leave a note'), h('button.no', { onclick: () => reject(p) }, 'Reject')]
-    : [h('button.plain', { onclick: () => approve(p) }, 'They said yes on Discord')];
-  const words = {
+    : spot === 'building' ? [role === 'client' ? note() : shift('ready', 'Approve it', 'Approved by you. Now the client can answer it.', 'go')]
+    : spot === 'approved' ? [role === 'client' ? note() : shift('ready', 'Not approved yet', 'Moved to Approved by Zaid.')]
+    : role === 'client' ? [h('button.go', { onclick: () => approve(p) }, 'Approve'), note(), h('button.no', { onclick: () => reject(p) }, 'Reject')]
+    : [h('button.plain', { onclick: () => approve(p) }, 'They said yes on Discord'), shift('building', 'Back to under construction', 'Moved to Under construction.')];
+  const words = !said && spot === 'building' ? ['Under construction', role === 'owner' ? 'Read it first. When you approve it, the client can answer it.' : 'Zaid is still working on this script.' + (role === 'client' ? ' You can answer it as soon as Zaid has approved it.' : '')]
+    : !said && spot === 'approved' ? ['Approved', role === 'client' ? 'You said yes to this script.' : 'The client said yes to this script.'] : {
     waiting: role === 'client' ? ['What do you think of this script?', (work(meta, state).started ? 'Approve it if you are happy with it.' : 'Approve it and the animation can start.') + ' If something should change, leave a note.'] : ['Waiting for the client', 'They have not answered version ' + meta.version + ' yet.'],
     changes: role === 'client' ? ['Your notes are with Zaid', 'You can still approve or reject this version, or add more notes.'] : ['The client left notes', 'They have not approved version ' + meta.version + ' yet.'],
     approved: ['Approved', when(d.at) + (d.via === 'Discord' ? ', told on Discord' : '') + ', version ' + d.version], rejected: ['Rejected by ' + d.by, when(d.at) + ', version ' + d.version]
   }[st];
   return h('section.answer', { 'aria-label': 'Answer' }, h('div', {}, h('b', {}, words[0]), h('p', {}, words[1]), (st === 'approved' || st === 'rejected') && d.text && h('p.why', {}, d.text)),
     h('div.acts', {}, st === 'approved' && h('div.sig', { title: 'Signed by ' + d.by }, d.by), buttons));
+}
+/* Zaid moves a script to another section: the same script is saved again with its new place, answers and notes stay. */
+async function move(p, section, words, button) {
+  const id = p.meta.id; button.disabled = true;
+  try { await loadProject(id); const { meta, script } = open[id]; await api('publish', { meta: { ...meta, section }, script }); await loadProject(id); toast(words); loadHome().catch(() => {}); draw(true); }
+  catch (e) { toast(say(e)); button.disabled = false; }
 }
 function approve(p) {
   const own = role === 'owner';
@@ -328,7 +408,7 @@ function scriptView(p, part) {
       (ep.title || ep.short) && h('div.part-title', {}, h('p', {}, [ep.title && epName(ep), epScenes(ep), ep.runtime ? long(ep.runtime) : eps.length === 1 && meta.runtime && lengthOf(meta)].filter(Boolean).join(', ')), h('h2', { style: 'font-size:clamp(40px,7vw,62px)' }, ep.title || epName(ep))),
       ep.scenes.map(sheet),
       ep.short && !ep.scenes[ep.scenes.length - 1].blocks.some(b => b.end) && h('p.end.close', {}, 'End of ' + epName(ep)),
-      h('div.next', {}, i > 0 ? h('a.btn', { href: go(id, 'script', i) }, 'Back to ' + (eps[i - 1].short || 'the part before')) : h('span'), i < eps.length - 1 ? h('a.btn.go', { href: go(id, 'script', i + 2) }, 'Read ' + (eps[i + 1].short || 'the next part')) : h('a.btn.go', { href: '#', onclick: e => { e.preventDefault(); $('.answer').scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'To the answer'))));
+      h('div.next', {}, i > 0 ? h('a.btn', { href: go(id, 'script', i) }, 'Back to ' + (eps[i - 1].short || 'the part before')) : h('span'), i < eps.length - 1 ? h('a.btn.go', { href: go(id, 'script', i + 2) }, 'Read ' + (eps[i + 1].short || 'the next part')) : h('a.btn.go', { href: '#', onclick: e => { e.preventDefault(); $('.answer').scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, place(p) === 'ready' ? 'To the answer' : 'Back to the top'))));
 }
 
 /* notes */
