@@ -101,6 +101,7 @@ time::first-letter,.answer p::first-letter,.small::first-letter{text-transform:u
 .say.same{margin-top:-4px}
 .chat{display:table;max-width:100%;margin:16px 0;padding:8px 14px;background:#1b1b1bdd;color:#ffff55;font:400 21px/1.35 var(--display)}
 .end{margin:28px 0 4px;text-align:center;font:400 28px var(--display)}
+.end.close{margin:34px 0 10px;color:var(--ink)}
 .sheet footer{margin-top:26px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .next{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 0 90px}
 

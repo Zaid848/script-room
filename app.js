@@ -185,6 +185,7 @@ function work(meta, state) {
 }
 const progressWords = w => !w.started ? 'Animation not started yet' : `${w.animated} of ${w.n} scenes animated, ${w.rendered} rendered, ${w.finished} finished`;
 const long = t => { const [m, s] = t.split(':').map(Number); return m + ' min' + (s ? ' ' + s + ' sec' : ''); };
+const epName = e => (e.short || '').replace(/^Ep\.\s*/, 'Episode '), epScenes = e => e.scenes[0].label + (e.scenes.length > 1 ? ' to ' + e.scenes[e.scenes.length - 1].label : ''); // where an episode begins and ends
 const lengthOf = m => (m.estimate ? 'about ' : '') + long(m.runtime) + (m.estimate ? ' (estimate)' : '');
 const nameField = (label = 'Your name') => h('label', {}, label, h('input', { id: 'f-name', maxlength: '60', autocomplete: 'name', value: mem.get('name:' + role) || (role === 'owner' ? 'Zaid' : '') }));
 const go = (id, view, part) => '#/' + id + (view ? '/' + view : '') + (part ? '/' + part : '');
@@ -324,8 +325,9 @@ function scriptView(p, part) {
     eps.length > 1 && h('nav.parts.strip', { 'aria-label': 'Episodes' }, eps.map((e, n) => h('a', { href: go(id, 'script', n + 1), 'aria-current': n === i ? 'true' : undefined }, e.short || e.title || 'Part ' + (n + 1))))),
     h('div.narrow', {},
       script.cast.length > 0 && h('details.cast', {}, h('summary', {}, 'Who is who'), h('dl', {}, script.cast.map(c => h('div', {}, h('dt', {}, c.name), h('dd', {}, c.about))))),
-      (ep.title || ep.short) && h('div.part-title', {}, h('p', {}, ep.short + (ep.runtime ? ', ' + long(ep.runtime) : '')), h('h2', { style: 'font-size:clamp(40px,7vw,62px)' }, ep.title || ep.short)),
+      (ep.title || ep.short) && h('div.part-title', {}, h('p', {}, [ep.title && epName(ep), epScenes(ep), ep.runtime ? long(ep.runtime) : eps.length === 1 && meta.runtime && lengthOf(meta)].filter(Boolean).join(', ')), h('h2', { style: 'font-size:clamp(40px,7vw,62px)' }, ep.title || epName(ep))),
       ep.scenes.map(sheet),
+      ep.short && !ep.scenes[ep.scenes.length - 1].blocks.some(b => b.end) && h('p.end.close', {}, 'End of ' + epName(ep)),
       h('div.next', {}, i > 0 ? h('a.btn', { href: go(id, 'script', i) }, 'Back to ' + (eps[i - 1].short || 'the part before')) : h('span'), i < eps.length - 1 ? h('a.btn.go', { href: go(id, 'script', i + 2) }, 'Read ' + (eps[i + 1].short || 'the next part')) : h('a.btn.go', { href: '#', onclick: e => { e.preventDefault(); $('.answer').scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'To the answer'))));
 }
 
@@ -357,7 +359,7 @@ function progressView(p) {
   return h('div.wrap', { style: 'padding-bottom:80px' },
     h('div.sum', {}, h('strong', { style: 'grid-row:span 2' }, w.percent + '%'), h('h2', {}, w.percent === 100 ? 'Everything is finished' : w.started ? 'The work so far' : 'Not started yet'), h('p', {}, progressWords(w) + '.' + (state.progressAt ? ' Last change: ' + when(state.progressAt) + '.' : ''))),
     h('div.key', { 'aria-label': 'What the blocks mean' }, [[0, 'Not started'], [2, 'Animated'], [4, 'Rendered'], [6, 'Edited and finished'], [3, 'Striped = being worked on now']].map(([n, t]) => h('div', {}, brick(n), t))),
-    script.episodes.map(ep => h('section.epi', {}, h('h3', {}, ep.short || 'Scenes', ep.title && h('small', {}, ep.title)),
+    script.episodes.map(ep => h('section.epi', {}, h('h3', {}, epName(ep) || 'Scenes', h('small', {}, ep.title && [ep.title, h('br')], epScenes(ep))),
       h('div.bricks', {}, ep.scenes.map((s, n) => { const t = `${s.label}${s.title ? ', ' + s.title : ''}: ${STAGES[now(s)]}`, b = brick(now(s), String(n + 1), { type: 'button', title: t, 'aria-label': t, onclick: () => own ? pick([s], s.label + (s.title ? ', ' + s.title : '')) : toast(t) }); if (s.id in pend) b.classList.add('edited'); return b; })),
       h('p', {}, words(ep.scenes), own && ep.scenes.length > 1 && [h('br'), h('button.link', { onclick: () => pick(ep.scenes, 'All of ' + (ep.short || meta.title)) }, ep.short ? 'Set the whole episode' : 'Set all scenes')]))),
     own && count > 0 && h('div.save', {}, h('p', {}, plural(count, 'scene') + ' changed, not saved yet'), h('button.plain', { onclick: () => { edits[id] = {}; draw(true); } }, 'Undo'),
