@@ -45,7 +45,7 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:-7
 .scene p{margin-top:10px;font-size:19px;font-weight:500;max-width:34ch}
 .list{display:grid;gap:26px;padding-block:34px}
 .card{display:grid;grid-template-columns:230px minmax(0,1fr);gap:28px;padding:22px;background:var(--cGround) var(--cBlocks,none);background-size:256px;color:var(--cInk);clip-path:var(--step)}
-.card img,.card .nocover{width:100%;aspect-ratio:2/3;object-fit:cover;display:grid;place-items:center;background:#0004;font:400 31px var(--display);text-align:center;padding:0;image-rendering:auto}
+.card img,.card .nocover{width:100%;aspect-ratio:auto 2/3;object-fit:cover;display:grid;place-items:center;background:#0004;font:400 31px var(--display);text-align:center;padding:0;image-rendering:auto}
 .card .in{display:flex;flex-direction:column;gap:12px;align-items:flex-start;justify-content:center}
 .card h2{font-family:var(--cDisplay),var(--display)} .card .kind{color:var(--cMuted)}
 .card .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
@@ -137,7 +137,7 @@ dialog{width:min(560px,100vw - 24px);max-height:calc(100dvh - 24px);padding:clam
 #toast{position:fixed;left:50%;bottom:104px;z-index:20;transform:translate(-50%,40px);max-width:calc(100vw - 32px);padding:13px 24px;background:#111;color:#fff;font:400 21px/1.35 var(--display);clip-path:var(--step);visibility:hidden;transition:transform .2s,visibility .2s} #toast.on{transform:translate(-50%,0);visibility:visible}
 
 @media(max-width:820px){
-  .card{grid-template-columns:minmax(0,1fr);padding:18px;gap:18px} .card img,.card .nocover{aspect-ratio:16/11;object-position:50% 22%}
+  .card{grid-template-columns:minmax(0,1fr);padding:18px;gap:18px} .card img,.card .nocover{aspect-ratio:16/11;object-position:50% 22%} .card img.tall{object-position:50% 11%}
   .answer{grid-template-columns:minmax(0,1fr);padding:20px} .acts{justify-content:flex-start} .answer .acts button{flex:1 1 auto}
   .epi{grid-template-columns:minmax(0,1fr)}
 }

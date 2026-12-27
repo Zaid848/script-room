@@ -235,6 +235,7 @@ function homePage() {
 function card({ meta, state }) {
   const t = meta.theme || {}, c = t.colors || {}, w = work(meta, state), st = state.decision.status, id = meta.id; font(t);
   const pic = meta.media.includes('cover') ? h('img', { alt: 'Poster of ' + meta.title }) : h('div.nocover', { 'aria-hidden': 'true' }, meta.title);
+  pic.onload = () => pic.classList.toggle('tall', pic.naturalHeight > pic.naturalWidth * 1.6); // a whole 9:16 poster
   if (pic.tagName === 'IMG') picture(meta, 'cover').then(u => { if (u) pic.src = u; });
   const main = role === 'budget' && state.budget.asked ? ['Set the budget', 'budget'] : role === 'client' && st === 'approved' ? ['See the progress', 'progress'] : ['Read the script', 'script'];
   const other = main[1] === 'progress' ? ['Read the script', 'script'] : ['See the progress', 'progress'];
