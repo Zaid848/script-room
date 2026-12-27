@@ -266,7 +266,7 @@ function answerStrip(p) {
     : role === 'client' ? [h('button.go', { onclick: () => approve(p) }, 'Approve'), h('button.plain', { onclick: () => leaveNote(p) }, 'Leave a note'), h('button.no', { onclick: () => reject(p) }, 'Reject')]
     : [h('button.plain', { onclick: () => approve(p) }, 'They said yes on Discord')];
   const words = {
-    waiting: role === 'client' ? ['What do you think of this script?', 'Approve it and the animation can start. If something should change, leave a note.'] : ['Waiting for the client', 'They have not answered version ' + meta.version + ' yet.'],
+    waiting: role === 'client' ? ['What do you think of this script?', (work(meta, state).started ? 'Approve it if you are happy with it.' : 'Approve it and the animation can start.') + ' If something should change, leave a note.'] : ['Waiting for the client', 'They have not answered version ' + meta.version + ' yet.'],
     changes: role === 'client' ? ['Your notes are with Zaid', 'You can still approve or reject this version, or add more notes.'] : ['The client left notes', 'They have not approved version ' + meta.version + ' yet.'],
     approved: ['Approved', when(d.at) + (d.via === 'Discord' ? ', told on Discord' : '') + ', version ' + d.version], rejected: ['Rejected by ' + d.by, when(d.at) + ', version ' + d.version]
   }[st];
@@ -312,9 +312,9 @@ function scriptView(p, part) {
       if (b.act) return h('p.act', {}, b.act);
       if (b.chat) return h('p.chat', {}, b.chat);
       if (b.end) return h('p.end', {}, b.end);
-      return h('div.say' + (same ? '.same' : ''), { vars: colour(b.who) ? { '--who': colour(b.who) } : {} }, h('b', {}, b.who, b.how && h('i', {}, b.how)), h('p', {}, b.say));
+      return h('div.say' + (same ? '.same' : ''), { 'data-who': b.who, vars: colour(b.who) ? { '--who': colour(b.who) } : {} }, h('b', {}, b.who, b.how && h('i', {}, b.how)), h('p', {}, b.say));
     });
-    return h('article.sheet', { id: 'at-' + s.id }, h('header', {}, h('p', {}, s.label), h('h2', {}, s.title || s.label)), lines, notes.map(n => noteCard(p, n)),
+    return h('article.sheet', { id: 'at-' + s.id }, h('header', {}, s.time && h('span.when', {}, s.time), h('p', {}, s.label), h('h2', {}, s.title || s.label)), lines, notes.map(n => noteCard(p, n)),
       h('footer', {}, h('button.plain', { onclick: () => leaveNote(p, s.id, label) }, notes.length ? 'Add another note' : 'Leave a note on this scene')));
   };
   return h('div', {}, h('div.wrap', {},
@@ -356,7 +356,7 @@ function progressView(p) {
     h('div.key', { 'aria-label': 'What the blocks mean' }, [[0, 'Not started'], [2, 'Animated'], [4, 'Rendered'], [6, 'Edited and finished'], [3, 'Striped = being worked on now']].map(([n, t]) => h('div', {}, brick(n), t))),
     script.episodes.map(ep => h('section.epi', {}, h('h3', {}, ep.short || 'Scenes', ep.title && h('small', {}, ep.title)),
       h('div.bricks', {}, ep.scenes.map((s, n) => { const t = `${s.label}${s.title ? ', ' + s.title : ''}: ${STAGES[now(s)]}`, b = brick(now(s), String(n + 1), { type: 'button', title: t, 'aria-label': t, onclick: () => own ? pick([s], s.label + (s.title ? ', ' + s.title : '')) : toast(t) }); if (s.id in pend) b.classList.add('edited'); return b; })),
-      h('p', {}, words(ep.scenes), own && ep.scenes.length > 1 && [h('br'), h('button.link', { onclick: () => pick(ep.scenes, 'All of ' + (ep.short || meta.title)) }, 'Set the whole episode')]))),
+      h('p', {}, words(ep.scenes), own && ep.scenes.length > 1 && [h('br'), h('button.link', { onclick: () => pick(ep.scenes, 'All of ' + (ep.short || meta.title)) }, ep.short ? 'Set the whole episode' : 'Set all scenes')]))),
     own && count > 0 && h('div.save', {}, h('p', {}, plural(count, 'scene') + ' changed, not saved yet'), h('button.plain', { onclick: () => { edits[id] = {}; draw(true); } }, 'Undo'),
       h('button.go', { onclick: async e => { e.target.disabled = true; try { const changes = { ...pend }; edits[id] = {}; try { await save(id, 'progress', { changes, name: mem.get('name:owner') || 'Zaid' }, 'Progress saved.'); } catch (x) { edits[id] = changes; throw x; } } catch (x) { toast(say(x)); e.target.disabled = false; } } }, 'Save the progress')),
     h('h2', { style: 'margin-top:46px' }, 'Updates from Zaid'),
@@ -371,7 +371,7 @@ function budgetView(p) {
   const past = (b.history || []).slice(1);
   return h('div.narrow', { style: 'padding:34px 0 80px' },
     b.now ? [h('p.muted', {}, 'Budget for ' + meta.title), h('p.money', {}, money(b.now)), h('p', { style: 'margin-top:10px' }, 'Set by ' + b.now.by + ', ' + when(b.now.at)), b.now.text && h('p', { style: 'margin-top:8px;white-space:pre-line;overflow-wrap:anywhere' }, b.now.text)]
-      : [h('h2', {}, role === 'budget' ? 'What is the budget for ' + meta.title + '?' : 'No budget yet'), h('p.muted', { style: 'margin-top:10px' }, `${meta.kind}, ${plural(meta.scenes, 'scene')}. ` + (b.asked ? 'Zaid asked for it ' + when(b.askedAt) + '.' : ''))],
+      : [h('h2', {}, role === 'budget' ? 'What is the budget for ' + meta.title + '?' : 'No budget yet'), h('p.muted', { style: 'margin-top:10px' }, meta.kind + (/scene/.test(meta.kind) ? '. ' : `, ${plural(meta.scenes, 'scene')}. `) + (b.asked ? 'Zaid asked for it ' + when(b.askedAt) + '.' : ''))],
     role === 'owner' && h('div.panel', {}, h('p', {}, b.asked ? 'You asked for a budget. It shows as waiting on the budget person’s page.' : b.now ? 'Need a different number? Ask again and it shows as waiting on their page.' : 'Ask, and it shows as waiting on the budget person’s page. Then tell them to have a look.'),
       h('div.form-acts', {}, h('button' + (b.asked ? '' : '.go'), { onclick: async e => { e.target.disabled = true; try { await save(id, 'askBudget', { asked: !b.asked, name: mem.get('name:owner') || 'Zaid' }, b.asked ? 'Request taken back.' : 'Budget asked for.'); } catch (x) { toast(say(x)); e.target.disabled = false; } } }, b.asked ? 'Take the request back' : 'Ask for a budget'))),
     role === 'budget' && h('div.panel', {}, form({
