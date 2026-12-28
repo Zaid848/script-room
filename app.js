@@ -4,7 +4,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const STAGES = ['Not started', 'Animating', 'Animated', 'Rendering', 'Rendered', 'Editing', 'Finished'];
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'INR', 'PKR', 'CAD', 'AUD'];
-const WHO = { owner: 'Animator', client: 'Client', budget: 'Budget' };
+const WHO = { owner: 'Animator', client: 'Client', budget: 'Client' };
 const ERRORS = {
   bad_key: 'This link is not valid. Ask Zaid for a new one.', need_name: 'Please write your name.', need_text: 'Please write something first.',
   need_reason: 'Please say why, so Zaid knows what to change.', bad_amount: 'Please enter an amount above 0.', too_long: 'That text is too long. Please make it shorter.',
@@ -45,6 +45,7 @@ function toast(words) { const t = $('#toast'); t.textContent = words; t.classLis
 
 /* ---------- who is here, and talking to the server ---------- */
 let key = mem.get('key') || '', role = mem.get('role') || '', home = null, open = {}, busy = false;
+if (role === 'budget') { Object.keys(localStorage).filter(k => /^sr:(role|home|open:)/.test(k)).forEach(k => localStorage.removeItem(k)); role = ''; } // pages saved before the two links became one
 
 function takeKey() {
   const m = location.hash.match(/^#key-([a-z]-[0-9a-f]{20,64})(\/.*)?$/);
@@ -286,8 +287,7 @@ function homePage() {
   const wait = by.ready.filter(p => p.state.decision.status !== 'rejected').length, unread = by.building.length;
   const asked = list.filter(p => p.state.budget?.asked).length;
   const line = !list.length ? 'New scripts will show up here.'
-    : role === 'budget' ? (asked ? plural(asked, 'animation') + (asked === 1 ? ' needs' : ' need') + ' a budget from you.' : 'No budgets needed right now.')
-    : role === 'client' ? (wait ? plural(wait, 'script') + (wait === 1 ? ' is' : ' are') + ' waiting for your answer.' : 'Nothing to answer right now. Follow the work below.')
+    : role === 'client' ? ([wait && plural(wait, 'script') + (wait === 1 ? ' is' : ' are') + ' waiting for your answer', asked && plural(asked, 'animation') + (asked === 1 ? ' needs' : ' need') + ' a budget from you'].filter(Boolean).join(', and ') || 'Nothing to answer right now. Follow the work below') + '.'
     : plural(wait, 'script') + (wait === 1 ? ' waits' : ' wait') + ' for the client, ' + unread + (unread === 1 ? ' waits' : ' wait') + ' for you.';
   const side = (name, n) => { const c = oreColumn(EARTH_OF[name], n); return c ? cssPic(c) : 'none'; };
   const layer = (name, above, ...kids) => h('section.layer', { id: 'at-' + name, vars: { '--earth': cssPic(earth(EARTH_OF[name])), '--edge': above ? cssPic(edge(above)) : 'none', '--oreL': side(name, 0), '--oreR': side(name, 1) } }, h('div.wrap', {}, kids));
@@ -306,8 +306,9 @@ function card({ meta, state }, spot) {
   const pic = meta.media.includes('cover') ? h('img', { alt: 'Poster of ' + meta.title }) : h('div.nocover', { 'aria-hidden': 'true' }, meta.title);
   pic.onload = () => pic.classList.toggle('tall', pic.naturalHeight > pic.naturalWidth * 1.6); // a whole 9:16 poster
   if (pic.tagName === 'IMG') picture(meta, 'cover').then(u => { if (u) pic.src = u; });
-  const main = role === 'budget' && state.budget.asked ? ['Set the budget', 'budget'] : role === 'client' && spot === 'approved' ? ['See the progress', 'progress'] : ['Read the script', 'script'];
-  const other = main[1] === 'progress' ? ['Read the script', 'script'] : ['See the progress', 'progress'];
+  const pay = state.budget || {}, toAnswer = spot === 'ready' && st !== 'rejected'; // first the answer, then the budget
+  const main = role === 'client' && pay.asked && !toAnswer ? ['Set the budget', 'budget'] : role === 'client' && spot === 'approved' ? ['See the progress', 'progress'] : ['Read the script', 'script'];
+  const other = main[1] === 'script' ? ['See the progress', 'progress'] : ['Read the script', 'script'];
   const small = spot === 'building', art = !small && meta.media.includes('hero') && matchMedia('(min-width:960px)').matches && h('div.art', { 'aria-hidden': 'true' });
   if (art) picture(meta, 'hero').then(u => { if (u) art.style.backgroundImage = `url(${u})`; });
   const tag = spot === 'approved' ? ['approved', 'Approved'] : small && st === 'waiting' ? null : [st, st === 'waiting' && role === 'client' ? 'Waiting for your answer' : STATUS[st]];
@@ -316,7 +317,7 @@ function card({ meta, state }, spot) {
       tag && h('span.tag.' + tag[0], {}, tag[1]),
       h('h2', {}, meta.title), h('p.kind', {}, small ? meta.kind : meta.kind + ', version ' + meta.version), meta.runtime && h('p.len', {}, small ? lengthOf(meta) : 'Length: ' + lengthOf(meta)),
       !small && h('div.done', {}, h('div.xp', { role: 'img', 'aria-label': w.percent + ' percent done' }, h('i', { style: 'width:' + w.percent + '%' })), h('p', {}, progressWords(w))),
-      role !== 'client' && !(small && !state.budget.asked && !state.budget.now) && h('p', {}, state.budget.asked ? 'Budget asked for, not set yet' : state.budget.now ? 'Budget: ' + money(state.budget.now) : 'No budget yet'),
+      !(small && !pay.asked && !pay.now) && h('p', {}, pay.asked ? (role === 'client' ? 'Zaid needs a budget for this one' : 'Budget asked for, not set yet') : pay.now ? 'Budget: ' + money(pay.now) : 'No budget yet'),
       h('div.row', {}, h('a.btn.go', { href: go(id, main[1]) }, main[0]), !small && h('a.btn.plain', { href: go(id, other[1]) }, other[0]))));
 }
 
@@ -327,19 +328,20 @@ function projectPage(id, view, part) {
   picture(meta, 'hero').then(u => { if (u) hero.style.backgroundImage = `url(${u})`; });
   if (meta.media.includes('logo')) picture(meta, 'logo').then(u => { const i = $('img', title); if (u) { i.src = u; i.style.visibility = ''; } else title.textContent = meta.title; });
   const openNotes = state.notes.filter(n => !n.done).length;
-  const tabs = [['script', 'Script'], ['progress', 'Progress'], ['notes', 'Notes' + (openNotes ? ' (' + openNotes + ')' : '')], role !== 'client' && ['budget', 'Budget']].filter(Boolean);
+  const tabs = [['script', 'Script'], ['progress', 'Progress'], ['notes', 'Notes' + (openNotes ? ' (' + openNotes + ')' : '')], ['budget', 'Budget']];
   const body = { script: scriptView, progress: progressView, notes: notesView, budget: budgetView }[view](p, part);
   return h('div', {}, hero, h('div.wrap', {}, answerStrip(p)),
     h('nav.tabs', { 'aria-label': 'Parts of this page' }, h('div.wrap.strip', {}, tabs.map(([v, words]) => h('a', { href: go(id, v), 'aria-current': v === view ? 'page' : undefined }, words)))), body);
 }
 
 function answerStrip(p) {
-  const { meta, state } = p, d = state.decision, id = meta.id, st = d.status, can = role === 'client' || role === 'owner';
+  const { meta, state } = p, d = state.decision, id = meta.id, st = d.status;
   const spot = place(p), said = st === 'approved' || st === 'rejected', note = () => h('button.plain', { onclick: () => leaveNote(p) }, 'Leave a note'), shift = (to, words, then, cls = 'plain') => h('button.' + cls, { onclick: e => move(p, to, then, e.currentTarget) }, words);
-  const buttons = !can ? [] : said
-    ? [role === 'client' && h('button.plain', { onclick: () => undo(p) }, 'Change the answer')]
+  const budget = role === 'client' && state.budget?.asked && route().view !== 'budget' && h('a.btn.go', { href: go(id, 'budget') }, 'Set the budget');
+  const buttons = said
+    ? [st === 'approved' && budget, role === 'client' && h('button.plain', { onclick: () => undo(p) }, 'Change the answer')]
     : spot === 'building' ? [role === 'client' ? note() : shift('ready', 'Approve it', 'Approved by you. Now the client can answer it.', 'go')]
-    : spot === 'approved' ? [role === 'client' ? note() : shift('ready', 'Not approved yet', 'Moved to Approved by Zaid.')]
+    : spot === 'approved' ? [budget, role === 'client' ? note() : shift('ready', 'Not approved yet', 'Moved to Approved by Zaid.')]
     : role === 'client' ? [h('button.go', { onclick: () => approve(p) }, 'Approve'), note(), h('button.no', { onclick: () => reject(p) }, 'Reject')]
     : [h('button.plain', { onclick: () => approve(p) }, 'They said yes on Discord'), shift('building', 'Back to under construction', 'Moved to Under construction.')];
   const words = !said && spot === 'building' ? ['Under construction', role === 'owner' ? 'Read it first. When you approve it, the client can answer it.' : 'Zaid is still working on this script.' + (role === 'client' ? ' You can answer it as soon as Zaid has approved it.' : '')]
@@ -450,16 +452,16 @@ function progressView(p) {
       own && h('button.link', { onclick: async () => { try { await save(id, 'deleteUpdate', { update: u.id }, 'Update removed.'); } catch (x) { toast(say(x)); } } }, 'Remove')))) : h('p.muted', { style: 'margin-top:12px' }, 'No updates yet.'));
 }
 
-/* budget: only the animator and the budget person ever get this data */
+/* budget: the client sets it, the animator can ask for it */
 function budgetView(p) {
   const { meta, state } = p, b = state.budget || { history: [] }, id = meta.id;
   const past = (b.history || []).slice(1);
   return h('div.narrow', { style: 'padding:34px 0 80px' },
     b.now ? [h('p.muted', {}, 'Budget for ' + meta.title), h('p.money', {}, money(b.now)), h('p', { style: 'margin-top:10px' }, 'Set by ' + b.now.by + ', ' + when(b.now.at)), b.now.text && h('p', { style: 'margin-top:8px;white-space:pre-line;overflow-wrap:anywhere' }, b.now.text)]
-      : [h('h2', {}, role === 'budget' ? 'What is the budget for ' + meta.title + '?' : 'No budget yet'), h('p.muted', { style: 'margin-top:10px' }, meta.kind + (/scene/.test(meta.kind) ? '. ' : `, ${plural(meta.scenes, 'scene')}. `) + (b.asked ? 'Zaid asked for it ' + when(b.askedAt) + '.' : ''))],
-    role === 'owner' && h('div.panel', {}, h('p', {}, b.asked ? 'You asked for a budget. It shows as waiting on the budget person’s page.' : b.now ? 'Need a different number? Ask again and it shows as waiting on their page.' : 'Ask, and it shows as waiting on the budget person’s page. Then tell them to have a look.'),
+      : [h('h2', {}, role === 'client' ? 'What is the budget for ' + meta.title + '?' : 'No budget yet'), h('p.muted', { style: 'margin-top:10px' }, meta.kind + (/scene/.test(meta.kind) ? '. ' : `, ${plural(meta.scenes, 'scene')}. `) + (b.asked ? 'Zaid asked for it ' + when(b.askedAt) + '.' : ''))],
+    role === 'owner' && h('div.panel', {}, h('p', {}, b.asked ? 'You asked for a budget. It shows as waiting on the client’s page.' : b.now ? 'Need a different number? Ask again and it shows as waiting on their page.' : 'Ask, and it shows as waiting on the client’s page. Then tell them to have a look.'),
       h('div.form-acts', {}, h('button' + (b.asked ? '' : '.go'), { onclick: async e => { e.target.disabled = true; try { await save(id, 'askBudget', { asked: !b.asked, name: mem.get('name:owner') || 'Zaid' }, b.asked ? 'Request taken back.' : 'Budget asked for.'); } catch (x) { toast(say(x)); e.target.disabled = false; } } }, b.asked ? 'Take the request back' : 'Ask for a budget'))),
-    role === 'budget' && h('div.panel', {}, form({
+    role === 'client' && h('div.panel', {}, form({
       fields: [h('div.two', {}, h('label', {}, b.now ? 'New amount' : 'Amount', h('input', { id: 'f-amount', inputmode: 'decimal', autocomplete: 'off', placeholder: '0' })), h('label', {}, 'Currency', h('select', { id: 'f-currency' }, CURRENCIES.map(c => h('option', { value: c, selected: c === (b.now?.currency || mem.get('currency') || 'USD') }, c))))),
         h('label', {}, 'Note ', h('small', {}, '(what it covers, when it is paid; you can leave this empty)'), h('textarea', { id: 'f-text', maxlength: '2000' })), nameField()], button: b.now ? 'Change the budget' : 'Set the budget', draft: id + ':money',
       send: v => { mem.set('currency', v.currency); const n = v.amount.replace(/[\s,]/g, ''); if (!/^\d+(\.\d{1,2})?$/.test(n)) throw new Error('bad_amount'); return save(id, 'setBudget', { ...v, amount: Number(n) }, 'Budget saved.'); }
@@ -471,7 +473,7 @@ function budgetView(p) {
 let jump = '', shown = '';
 function route() {
   const [, id = '', view = 'script', part] = location.hash.replace(/^#/, '').split('/');
-  return { id: /^[a-z0-9-]+$/.test(id) ? id : '', view: ['script', 'progress', 'notes', role !== 'client' && 'budget'].includes(view) ? view : 'script', part };
+  return { id: /^[a-z0-9-]+$/.test(id) ? id : '', view: ['script', 'progress', 'notes', 'budget'].includes(view) ? view : 'script', part };
 }
 function message(title, words, again) { useTheme('home', null); $('#app').replaceChildren(h('div.narrow', { style: 'padding:18vh 0;text-align:center' }, h('h1', {}, title), h('p', { style: 'margin:16px 0 24px' }, words), again && h('button.go', { onclick: () => start() }, 'Try again'))); }
 function draw(stay) {
@@ -479,7 +481,7 @@ function draw(stay) {
   if (id ? !p : !home) return;
   useTheme(id || 'home', id ? p.meta.theme : null);
   document.title = id ? p.meta.title + ' - Script Room' : 'Script Room';
-  $('#bar').replaceChildren(h('a', { href: '#/' }, id ? 'Back to all scripts' : 'Script Room'), h('span', {}, role === 'owner' ? 'You run this site' : role === 'client' ? 'Client page' : 'Budget page'), h('div', { id: 'read' }));
+  $('#bar').replaceChildren(h('a', { href: '#/' }, id ? 'Back to all scripts' : 'Script Room'), h('span', {}, role === 'owner' ? 'You run this site' : 'Client page'), h('div', { id: 'read' }));
   $('#app').replaceChildren(id ? projectPage(id, view, part) : homePage());
   const here = id + '/' + view, into = id && shown.split('/')[0] === id; // moving inside one script keeps the big picture out of the way
   if (stay) scrollTo(0, y);
@@ -487,7 +489,7 @@ function draw(stay) {
   else if (id && (into || view !== 'script')) { scrollTo(0, Math.max(0, $('.answer').getBoundingClientRect().bottom + scrollY - 48)); }
   else scrollTo(0, 0);
   jump = ''; shown = id ? here : ''; readBar();
-  $('.strip a[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  document.querySelectorAll('.strip a[aria-current]').forEach(a => { const s = a.parentElement, x = a.getBoundingClientRect(), y = s.getBoundingClientRect(); s.scrollLeft += x.left + x.width / 2 - y.left - y.width / 2; });
 }
 function readBar() { const el = $('#read'); if (!el) return; const max = document.documentElement.scrollHeight - innerHeight; el.style.transform = `scaleX(${route().id && route().view === 'script' && max > 0 ? Math.min(1, scrollY / max) : 0})`; }
 

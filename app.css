@@ -159,10 +159,11 @@ dialog{width:min(560px,100vw - 24px);max-height:calc(100dvh - 24px);padding:clam
 @media(max-width:820px){
   .list .card{grid-template-columns:minmax(0,1fr);padding:18px;gap:18px} .list .card>img,.list .card .nocover{aspect-ratio:16/11;object-position:50% 22%} .list .card>img.tall{object-position:50% 11%}
   .sign{gap:14px} .sign .item{width:54px} .sign p{font-size:17px}
-  .answer{grid-template-columns:minmax(0,1fr);padding:20px} .acts{justify-content:flex-start} .answer .acts button{flex:1 1 auto}
+  .answer{grid-template-columns:minmax(0,1fr);padding:20px} .acts{justify-content:flex-start} .answer .acts :is(button,.btn){flex:1 1 auto}
   .epi{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:600px){
+  .tabs .strip{gap:2px;justify-content:space-between;width:calc(100% - 16px)} .tabs .strip a{padding-inline:9px}
   .scene{min-height:500px} .scene .wrap>p{font-size:18px} .jumps{gap:8px;margin-top:16px} .jump{min-height:44px;padding:5px 11px 8px 8px;font-size:19px;gap:6px} .jump .item{width:22px}
   .say{grid-template-columns:minmax(0,1fr)} .say b{text-align:left} .say.same{margin-top:12px} .say i{display:inline;margin-left:8px}
   .feed li{grid-template-columns:minmax(0,1fr);gap:0} .sum{grid-template-columns:minmax(0,1fr)} .two{grid-template-columns:minmax(0,1fr)}
